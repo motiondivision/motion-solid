@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createRenderEffect, getOwner, onCleanup, onSettled, untrack } from 'solid-js'
 import { access, tryOnCleanup } from '@solid-primitives/utils'
 import type { MaybeAccessor } from '@solid-primitives/utils'
+import { isMotionValue } from 'motion-dom'
 import { warning } from 'motion-utils'
 import type { Options } from '@/types'
 import type { FeatureBundle } from '@/features/dom-animation'
@@ -30,16 +31,28 @@ export type MotionRef = (el: HTMLElement | SVGElement) => void
  */
 export type MotionRefFactory = (options?: MaybeAccessor<MotionRefOptions | undefined>) => MotionRef
 
+function unwrapStyleMotionValues(styleProp?: Record<string, any>): Record<string, any> | undefined {
+  if (!styleProp)
+    return undefined
+  const resolved: Record<string, any> = {}
+  for (const key in styleProp) {
+    const value = styleProp[key]
+    resolved[key] = isMotionValue(value) ? value.get() : value
+  }
+  return resolved
+}
+
 function computeStyles(
   values: Record<string, any>,
   tag: string,
   styleProp?: Record<string, any>,
 ): { styles: Record<string, any> | null, attrs?: Record<string, any> } {
+  const unwrapped = unwrapStyleMotionValues(styleProp)
   if (isSVGElement(tag as any)) {
-    const { attrs, style } = createSVGStyles({ ...values }, tag, styleProp)
+    const { attrs, style } = createSVGStyles({ ...values }, tag, unwrapped)
     return { styles: createStyles(style), attrs }
   }
-  return { styles: createStyles({ ...styleProp, ...values }) }
+  return { styles: createStyles({ ...unwrapped, ...values }) }
 }
 
 /**
@@ -124,6 +137,7 @@ export function createAttachMotion(
 
     let element: HTMLElement | SVGElement | undefined
     let state: MotionState | undefined
+    let appliedOptions: Options | undefined
 
     const options = createMemo<Options>(() => resolveMotionProps(
       { ...defaultOptions, ...access(input) },
@@ -138,10 +152,11 @@ export function createAttachMotion(
     createRenderEffect(
       () => [options(), layoutGroup.key?.()] as const,
       ([latest]) => {
-        if (!state)
+        if (!state || latest === appliedOptions)
           return
+        appliedOptions = latest
         state.updateOptions(withTag(latest))
-        state.getSnapshot(true)
+        state.beforeUpdate()
       },
       { defer: true },
     )
@@ -160,7 +175,9 @@ export function createAttachMotion(
         warning(false, 'The motion ref was not attached to an element, so nothing will animate.')
         return
       }
-      state = new MotionState(withTag(options()), undefined, { renderer, features })
+      const initialOptions = options()
+      appliedOptions = initialOptions
+      state = new MotionState(withTag(initialOptions), undefined, { renderer, features })
       applyInitialStyles(element, state)
       state.mount(element)
     })

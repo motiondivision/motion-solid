@@ -23,6 +23,7 @@ export function RowValue<T>(props: { value: MotionValue<T> }): JSX.Element {
     ([value, text]) => {
       if (typeof text === 'string')
         return
+      text.textContent = String(value.get())
       return value.on('change', (latest) => {
         text.textContent = String(latest)
       })

@@ -6,19 +6,24 @@
  * The generated files live in src/__docs_check__ (git-ignored) and are removed afterwards. */
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const pkg = join(dirname(fileURLToPath(import.meta.url)), '..')
+const require = createRequire(import.meta.url)
+const vitestCli = join(dirname(require.resolve('vitest/package.json', { paths: [pkg] })), 'vitest.mjs')
 const readme = readFileSync(join(pkg, '../../README.md'), 'utf8')
 const blocks = [...readme.matchAll(/```tsx\n([\s\S]*?)```/g)].map(m => m[1])
 const dir = join(pkg, 'src/__docs_check__')
 const config = join(pkg, 'vitest.docs.config.ts')
 
-rmSync(dir, { recursive: true, force: true })
-mkdirSync(dir, { recursive: true })
-blocks.forEach((code, i) => writeFileSync(join(dir, `snippet-${String(i).padStart(2, '0')}.tsx`), code))
-writeFileSync(join(dir, 'docs.test.tsx'), `import { afterEach, describe, expect, it } from 'vitest'
+let status = 1
+try {
+  rmSync(dir, { recursive: true, force: true })
+  mkdirSync(dir, { recursive: true })
+  blocks.forEach((code, i) => writeFileSync(join(dir, `snippet-${String(i).padStart(2, '0')}.tsx`), code))
+  writeFileSync(join(dir, 'docs.test.tsx'), `import { afterEach, describe, expect, it } from 'vitest'
 import { OBSERVE, flush } from 'solid-js'
 import { cleanup, render } from '@solidjs/testing-library'
 
@@ -49,7 +54,7 @@ describe('README snippets', () => {
   }
 })
 `)
-writeFileSync(config, `import { defineConfig } from 'vitest/config'
+  writeFileSync(config, `import { defineConfig } from 'vitest/config'
 import solid from '@solidjs/vite-plugin'
 import path from 'node:path'
 
@@ -59,8 +64,12 @@ export default defineConfig({
   resolve: { alias: { 'motion-solid': path.resolve(import.meta.dirname, 'src/index.ts'), '@': path.resolve(import.meta.dirname, 'src') } },
 })
 `)
-console.log(`readme-snippets: ${blocks.length} tsx blocks`)
-const result = spawnSync('pnpm', ['exec', 'vitest', 'run', '--config', 'vitest.docs.config.ts'], { cwd: pkg, stdio: 'inherit' })
-rmSync(dir, { recursive: true, force: true })
-rmSync(config, { force: true })
-process.exit(result.status ?? 1)
+  console.log(`readme-snippets: ${blocks.length} tsx blocks`)
+  const result = spawnSync(process.execPath, [vitestCli, 'run', '--config', 'vitest.docs.config.ts'], { cwd: pkg, stdio: 'inherit' })
+  status = result.status ?? 1
+}
+finally {
+  rmSync(dir, { recursive: true, force: true })
+  rmSync(config, { force: true })
+}
+process.exit(status)

@@ -3,6 +3,7 @@ import { cancelFrame, frame, motionValue } from 'motion-dom'
 import { access } from '@solid-primitives/utils'
 import type { MaybeAccessor } from '@solid-primitives/utils'
 import { createRenderEffect, onCleanup } from 'solid-js'
+import { isServer } from '@solidjs/web'
 import { createMotionValueEvent } from './use-motion-value-event'
 
 /**
@@ -32,7 +33,11 @@ export function createVelocity(value: MaybeAccessor<MotionValue<number>>): Motio
   // Seed with the source's current velocity (and re-seed if the source changes).
   createRenderEffect(
     () => access(value).getVelocity(),
-    latest => velocity.set(latest),
+    (latest) => {
+      if (isServer)
+        return
+      velocity.set(latest)
+    },
   )
 
   createMotionValueEvent(value, 'change', () => {

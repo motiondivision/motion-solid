@@ -43,7 +43,6 @@ export function createInView(
 ): Accessor<boolean> {
   // Created on the server too so hydration ids line up; the effect below is inert there.
   const initial = createMemo(() => access(options)?.initial ?? false)
-  const [isInView, setInView] = createSignal(() => initial())
 
   // Plain accessors (`() => el` assigned in `ref`) are not reactive: resolve again after mount.
   const mounted = createMounted()
@@ -60,6 +59,14 @@ export function createInView(
     return resolveElementInput(value) as Element | Document | undefined
   })
 
+  // Writable derived signal: resets to `initial()` whenever `initial` changes, or whenever
+  // `el` changes while `once` is false (no synchronous signal write inside the effect apply).
+  const [isInView, setInView] = createSignal(() => {
+    if (!once())
+      el()
+    return initial()
+  })
+
   let observed: Element | undefined
   // Plain mirror of "has entered", so the apply phase does not read the signal.
   let entered = false
@@ -74,14 +81,10 @@ export function createInView(
     }),
     (state) => {
       if (state.el !== observed) {
-        // Reset when an element that was being observed is removed or replaced. The first
-        // element keeps `initial`.
         const replaced = observed !== undefined
         observed = state.el
-        if (replaced && !state.once) {
+        if (replaced && !state.once)
           entered = false
-          setInView(state.initial)
-        }
       }
       if (!state.el || (state.once && (entered || state.initial)))
         return

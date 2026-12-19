@@ -40,21 +40,25 @@ export function createInstantTransition(): (callback: () => void) => void {
 
   return (callback) => {
     const id = ++instantTransitionCount
-    startInstantLayoutTransition(() => {
-      MotionGlobalConfig.instantAnimations = true
-      callback()
-    })
-    /**
-     * Unblock after two frames, otherwise this would unblock too soon. A later call
-     * moves the deadline, so an earlier call does not unblock the current one.
-     */
-    frame.postRender(() =>
-      frame.postRender(() => {
-        if (id !== instantTransitionCount)
-          return
-        MotionGlobalConfig.instantAnimations = false
-      }),
-    )
+    try {
+      startInstantLayoutTransition(() => {
+        MotionGlobalConfig.instantAnimations = true
+        callback()
+      })
+    }
+    finally {
+      /**
+       * Unblock after two frames, otherwise this would unblock too soon. A later call
+       * moves the deadline, so an earlier call does not unblock the current one.
+       */
+      frame.postRender(() =>
+        frame.postRender(() => {
+          if (id !== instantTransitionCount)
+            return
+          MotionGlobalConfig.instantAnimations = false
+        }),
+      )
+    }
   }
 }
 

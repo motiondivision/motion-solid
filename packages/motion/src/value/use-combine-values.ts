@@ -3,6 +3,7 @@ import { cancelFrame, collectMotionValues, frame, motionValue } from 'motion-dom
 import { access } from '@solid-primitives/utils'
 import type { MaybeAccessor } from '@solid-primitives/utils'
 import { createRenderEffect } from 'solid-js'
+import { isServer } from '@solidjs/web'
 
 /**
  * Runs `fn` while recording every MotionValue whose `get()` is called.
@@ -58,6 +59,9 @@ export function createCombineMotionValues<T>(
         value.set(result)
       else
         value = motionValue(result)
+
+      if (isServer)
+        return
 
       const target = value
       /**

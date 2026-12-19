@@ -8,7 +8,6 @@ import {
   createLayoutGroup,
   flushLayoutSnapshots,
   globalProjectionState,
-  layoutRefresh,
   motion,
   nodeGroup,
   parseAnimateLayoutArgs,
@@ -24,7 +23,7 @@ export const meta = {
   title: 'Layout internals: animateLayout, projection nodes, refresh, stats',
   group: 'reference',
   description:
-    'A layout box resized three ways: createLayoutGroup().forceRender(), layoutRefresh.run(group) and flushLayoutSnapshots(). animateLayout() animates imperative DOM edits on data-layout elements. acquireProjectionNode / propagateDirtyNodes / cleanDirtyNodes / releaseElement drive a node by hand, nodeGroup() makes a group and recordStats() counts projection work.',
+    'A layout box resized two ways: createLayoutGroup().forceRender() and flushLayoutSnapshots(). animateLayout() animates imperative DOM edits on data-layout elements. acquireProjectionNode / propagateDirtyNodes / cleanDirtyNodes / releaseElement drive a node by hand, nodeGroup() makes a group and recordStats() counts projection work.',
   covers: [
     'LayoutAnimationBuilder',
     'LayoutGroup',
@@ -34,7 +33,6 @@ export const meta = {
     'createLayoutGroup',
     'flushLayoutSnapshots',
     'globalProjectionState',
-    'layoutRefresh',
     'nodeGroup',
     'parseAnimateLayoutArgs',
     'propagateDirtyNodes',
@@ -61,12 +59,11 @@ export default function Demo() {
     statsBuffer.value = null
   })
 
-  const toggleBy = (how: 'group' | 'refresh' | 'flush') => {
+  const toggleBy = (how: 'group' | 'flush') => {
     setBig(v => !v)
     // Let Solid commit the new size to the DOM before asking for a re-measure.
     queueMicrotask(() => {
       if (how === 'group') group.forceRender()
-      else if (how === 'refresh') layoutRefresh.run(customGroup)
       else flushLayoutSnapshots()
       refresh()
       setLog(`${how}: globalProjectionState = ${JSON.stringify(globalProjectionState)}`)
@@ -120,7 +117,6 @@ export default function Demo() {
     <>
       <Controls>
         <Button onClick={() => toggleBy('group')}>resize + createLayoutGroup().forceRender()</Button>
-        <Button onClick={() => toggleBy('refresh')}>resize + layoutRefresh.run(nodeGroup())</Button>
         <Button onClick={() => toggleBy('flush')}>resize + flushLayoutSnapshots()</Button>
       </Controls>
       <LayoutGroup id="internals">

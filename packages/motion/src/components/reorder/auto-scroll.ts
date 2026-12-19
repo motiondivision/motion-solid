@@ -18,14 +18,16 @@ interface ScrollState {
  * began. Kept per axis, as one element can scroll on both, and a drag can
  * scroll several containers, so they're all cleared when it ends.
  */
-const scrollStates = {
-  x: new Map<HTMLElement, ScrollState>(),
-  y: new Map<HTMLElement, ScrollState>(),
+let scrollStates = {
+  x: new WeakMap<HTMLElement, ScrollState>(),
+  y: new WeakMap<HTMLElement, ScrollState>(),
 }
 
 export function resetAutoScrollState(): void {
-  scrollStates.x.clear()
-  scrollStates.y.clear()
+  scrollStates = {
+    x: new WeakMap<HTMLElement, ScrollState>(),
+    y: new WeakMap<HTMLElement, ScrollState>(),
+  }
 }
 
 /**

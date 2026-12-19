@@ -4,6 +4,12 @@ import dts from 'vite-plugin-dts'
 import path from 'node:path'
 import pkg from './package.json' with { type: 'json' }
 
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const externalDeps = [
+  ...Object.keys(pkg.dependencies || {}),
+  ...Object.keys(pkg.peerDependencies || {}),
+].map(dep => new RegExp(`^${escapeRegex(dep)}(/|$)`))
+
 export default defineConfig({
   plugins: [
     solid(),
@@ -23,11 +29,9 @@ export default defineConfig({
     },
     rolldownOptions: {
       external: [
-        ...Object.keys(pkg.dependencies || {}),
-        ...Object.keys(pkg.peerDependencies || {}),
+        ...externalDeps,
         /^solid-js(\/.*)?$/,
         /^@solidjs\/.*/,
-        'framer-motion/dom',
       ],
       output: {
         format: 'es',
