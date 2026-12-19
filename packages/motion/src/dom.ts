@@ -503,7 +503,6 @@ export type {
   OnPinchStartEvent,
   OnPressEndEvent,
   OnPressStartEvent,
-  Owner,
   PanHandler,
   PanInfo,
   PassiveEffect,

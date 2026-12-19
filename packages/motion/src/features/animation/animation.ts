@@ -20,6 +20,8 @@ export class AnimationFeature extends Feature {
   }
 
   updateAnimationControlsSubscription() {
+    this.unmountControls?.()
+    this.unmountControls = undefined
     const { animate } = this.state.options
     if (isAnimationControls(animate)) {
       this.unmountControls = animate.subscribe(this.state.visualElement)

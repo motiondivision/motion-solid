@@ -4,6 +4,8 @@ import { createContext } from '@/utils/createContext'
 export interface PresenceContext {
   initial?: boolean
   custom?: any
+  /** Reactive accessor for `props.custom`, used by `createPresenceData()` and tracked memos. */
+  readCustom?: () => any
   /**
    * Registry of motion states under this AnimatePresence, fed by
    * ExitFeature at mount/unmount. Context resolves to the nearest ancestor,

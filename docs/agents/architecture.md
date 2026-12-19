@@ -42,7 +42,7 @@ Plain Solid 2 contexts, created through `utils/createContext.ts` (a thin wrapper
 
 ## AnimatePresence (`components/animate-presence/`)
 
-Built on `@solid-primitives/transition-group` and adapted to wait for motion `exit` animations.
+Built on a local `createListTransition` (`create-list-transition.ts`, replacing `@solid-primitives/transition-group@2.0.0` due to its leaked `.pnpm` dist import) and adapted to wait for motion `exit` animations.
 
 - `AnimatePresence.tsx` provides the presence context (`createPresenceContainer`), resolves children with `children()`, and renders either:
   - `ListPresence` (`sync`, `popLayout`): `createListTransition` with `exitMethod: 'keep-index'` over entries keyed by DOM node. A node that returns during its exit gets a fresh entry so the transition list never reports a second removal for one object;
@@ -68,7 +68,7 @@ Built on `@solid-primitives/transition-group` and adapted to wait for motion `ex
 - On a change, every eligible node (present, not a non-lead `layoutId` member, no `layoutDependency`) gets `willUpdate()`, then its snapshot is replaced by the cached layout (a node still animating uses its projection target, so a reshuffle in flight continues from where the element is), and the root's `didUpdate()` measures the new layout and animates the difference. Zero deltas animate nothing. Nodes already snapshotted by their own update path keep that (accurate, pre-DOM) snapshot.
 - When a layout node updates or unmounts through its own path (`LayoutFeature.getSnapshot`), it also snapshots the other layout nodes right away, while the DOM is still old.
 - `createLayoutGroup().forceRender` (and the group's key bump) calls `refreshLayout(group)`: re-run layout for the group (every layout node outside a group) after a change the observers cannot see, e.g. a class set from a stylesheet on an attribute not in the filter. The default context `forceRender` is `refreshLayout()` instead of a no-op. A key bump alone never snapshots (`use-motion-state.ts` skips `beforeUpdate` when only the key changed), because the snapshot could be taken after the DOM changed.
-- `layoutRefresh` in `components/context.ts` is the late-bound hook to `refreshLayout`, so bundles without `layout` do not include `features/layout/`.
+- `layoutRefresh` in `components/context.ts` is an internal late-bound hook to `refreshLayout` (not exported from `src/index.ts`), so bundles without `layout` do not include `features/layout/`.
 
 `layoutDependency`, unmount-time snapshots and AnimatePresence `popLayout` keep working through the own-update path; `layoutScroll`/`layoutRoot` are handled by the projection's own scroll bookkeeping during `willUpdate`.
 
@@ -78,7 +78,7 @@ Built on `@solid-primitives/transition-group` and adapted to wait for motion `ex
 
 - `createMotionValue` is motion-dom's `motionValue`. `createTransform`, `createSpring`/`createFollowValue`, `createVelocity`, `createMotionTemplate`, `createTime`, `createMotionValueEvent`, `createComputedMotionValue` and `createCombineMotionValues` return MotionValues and take accessors for reactive inputs.
 - `createScroll` returns the six scroll MotionValues. `options`, `container` and `target` are accessors; elements are resolved after mount, and the acceleration config (ScrollTimeline/ViewTimeline) is set by a render effect so it is in place before dependent values read it. Delegates to `scroll` from `framer-motion/dom`; nothing is tracked on the server.
-- `createAnimate` returns `[scope, animate]`: `scope` is a Solid `ref` callback that also carries `current` / `animations`; animations stop on owner disposal and honour `MotionConfig`. `createAnimationControls` mounts its controls in `onSettled`. `createReducedMotion` uses `@solid-primitives/media`; `createPageInView` is local (`@solid-primitives/page-utilities` creates its signal only on the client, which shifts hydration ids).
+- `createAnimate` and `createAnimateMini` return `[scope, animate]`: `scope` is a Solid `ref` callback that also carries `current` / `animations`; animations stop on owner disposal and `createAnimate` honours `MotionConfig`. `createAnimationControls` mounts its controls in `onSettled`. `createReducedMotion` and `createPageInView` are local (`createSignal` + `onSettled`) so server and client hydration ids match. `createDomEvent` wraps `addDomEvent` with owner cleanup.
 - `createInView` accepts the same element inputs (element accessor or `{ current }`) and resolves them again after mount, so `() => el` works. It wraps motion's `inView` (not `@solid-primitives/intersection-observer`) because it shares `amount` / `margin` / `root` semantics with the component. `createDomRef` is the `[element, ref]` pair for primitives that need an element accessor.
 - `createAnimationFrame` uses motion's `frame.update`, not `@solid-primitives/raf`, so it runs in the same loop step as value animations.
 
@@ -92,13 +92,13 @@ Solid 2 has no `use:` directives, so motion-vue's `v-motion` becomes `attachMoti
 
 - `LazyMotion` provides the bundle (object: synchronous; promise or loader function: when it resolves, through a boxed effect compute so Solid does not await it). `m` components read it and call `state.setBundle`. `strict` throws if a full `motion` component renders below it.
 - `MotionConfig` merges parent config and provides an accessor.
-- `AnimateView` / `startTransition` implement the View Transitions API wrapper (`animate-view/`), resolving elements with `@solid-primitives/refs` and detecting DOM updates inside the layer elements with `@solid-primitives/mutation-observer`.
-- `RowValue` renders a MotionValue as a text node updated in place.
+- `AnimateView` / `startTransition` implement the View Transitions API wrapper (`animate-view/`), resolving elements with `@solid-primitives/refs` and detecting DOM updates inside the layer elements with a lazy client-side `MutationObserver` (keeping SSR hydration ids aligned).
+- `RowValue` renders a `MotionValue` as a text node updated in place; `<motion.*>` also wraps direct `MotionValue` children in `RowValue` automatically.
 
 ## Build
 
-`packages/motion/vite.config.ts`: `@solidjs/vite-plugin`, `vite-plugin-dts` (types to `dist/es`), ES output only, `preserveModules`, `@/` alias to `src`. Dependencies, peers, `solid-js*`, `@solidjs/*` and `framer-motion/dom` are external. The root `exports` map points at `dist/es/index.mjs`, so the playground needs a build first. A `prebuild` step copies the root `README.md`, `NOTICE` and `LICENSE` into `packages/motion` so they ship in the package (`files`), and `prepack` builds.
+`packages/motion/vite.config.ts` compiles the ES fallback to `dist/es` (`@solidjs/vite-plugin`, `vite-plugin-dts`, `preserveModules`), and `scripts/build-source.mjs` (`tsconfig.build.json`) emits preserved JSX + `.d.ts` to `dist/source` with `@/` aliases rewritten to explicit relative ESM specifiers. `package.json` exposes `"solid": "./dist/source/index.js"` before `"import": "./dist/es/index.mjs"` so Solid 2 apps compile the library for their own target (client, server, or hydratable). `prebuild` (`scripts/copy-docs.mjs`) copies root docs into `packages/motion` so they ship in the package (`files`), and `prepack` builds.
 
 ## Testing
 
-Vitest with jsdom and `@solidjs/testing-library`, tests co-located in `__tests__/`. Solid 2 batches writes to a microtask: call `flush()` from `solid-js` after signal writes before asserting. jsdom has no layout or IntersectionObserver; tests that need an `offsetParent` or an observer stub them (see `animate-presence.test.tsx`). `src/__tests__/tree-shaking.test.ts` bundles `m` + `LazyMotion` + `domAnimation` with vite and asserts no drag, layout, reorder or `domMax` module contributes bytes (a `domMax` bundle is the control). `playground/vite` is typechecked and built by `pnpm --filter @motion-solid/playground-vite build`.
+Vitest split into `client` (`jsdom`) and `server` (`node`) projects (`vitest.config.ts`), with `@solidjs/testing-library` and co-located tests in `__tests__/`. Solid 2 batches writes to a microtask: call `flush()` from `solid-js` after signal writes before asserting. jsdom has no layout or IntersectionObserver; tests that need an `offsetParent` or an observer stub them (see `animate-presence.test.tsx`). `src/__tests__/tree-shaking.test.ts` bundles `m` + `LazyMotion` + `domAnimation` with vite and asserts no drag, layout, reorder or `domMax` module contributes bytes (a `domMax` bundle is the control). `playground/vite` is typechecked and built by `pnpm --filter @motion-solid/playground-vite build`.

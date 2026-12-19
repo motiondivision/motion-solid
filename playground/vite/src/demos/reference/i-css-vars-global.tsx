@@ -1,34 +1,25 @@
-import { createSignal, onCleanup } from 'solid-js'
-import { motion, motionGlobalConfig } from 'motion-solid'
-import { Button, Controls, Readout, Stage } from '../../ui'
+import { createSignal } from 'solid-js'
+import { motion } from 'motion-solid'
+import { Button, Controls, Stage } from '../../ui'
 
 export const meta = {
   id: 'i-css-vars-global',
-  title: 'CSS variables + motionGlobalConfig',
+  title: 'CSS variables',
   group: 'reference',
-  description: 'Animating CSS custom properties through animate, and the motionAttribute from motionGlobalConfig that marks motion elements in the DOM.',
-  covers: ['motion', 'motionGlobalConfig'],
+  description: 'Animating CSS custom properties through animate.',
+  covers: ['motion'],
 } as const
 
 export default function Demo() {
   const [on, setOn] = createSignal(false)
-  const [attr, setAttr] = createSignal(motionGlobalConfig.motionAttribute)
-  let el: HTMLDivElement | undefined
-  const original = motionGlobalConfig.motionAttribute
-  onCleanup(() => { motionGlobalConfig.motionAttribute = original })
 
   return (
     <>
       <Controls>
         <Button onClick={() => setOn(v => !v)}>Toggle --hue and --size</Button>
-        <Readout label="global motionAttribute" value={attr()} />
-        <Readout label="element has attribute" value={String(!!el && el.hasAttribute(attr()))} ok={!!el && el.hasAttribute(attr())} />
-        <Button onClick={() => { motionGlobalConfig.motionAttribute = 'data-mv'; setAttr('data-mv') }}>Set attribute data-mv (use Remount)</Button>
-        <Button onClick={() => { motionGlobalConfig.motionAttribute = original; setAttr(original) }}>Restore</Button>
       </Controls>
       <Stage height="200px">
         <motion.div
-          ref={el}
           data-testid="vars-box"
           style={{
             '--hue': 220,

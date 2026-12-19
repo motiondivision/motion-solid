@@ -1,5 +1,5 @@
-export { createAnimate } from './hooks/use-animate'
-export type { AnimateScope, ScopedAnimate } from './hooks/use-animate'
+export { createAnimate, createAnimateMini } from './hooks/use-animate'
+export type { AnimateScope, ScopedAnimate, ScopedAnimateMini } from './hooks/use-animate'
 export { createAnimationControls } from './hooks/use-animation-controls'
 export { animationControls } from './hooks/animation-controls'
 export { createReducedMotion } from './hooks/use-reduced-motion'

@@ -1,6 +1,6 @@
 import type { Accessor } from 'solid-js'
-import { createMutationObserver } from '@solid-primitives/mutation-observer'
-import { createEffect, onCleanup, onSettled, omit } from 'solid-js'
+import { createEffect, createUniqueId, onCleanup, onSettled, omit } from 'solid-js'
+import { useMotionConfig } from '@/components/motion-config/context'
 import type { AnimateViewHandle } from './context'
 import {
   cancelViewTransitionAnimation,
@@ -11,8 +11,6 @@ import {
 } from './context'
 import { injectViewTransitionResetStyles } from './reset-styles'
 import type { AnimateViewProps } from './types'
-
-let uidCounter = 0
 
 /** charCode of 'a' — suffix base for multi-root layer names (`uid-a`, `uid-b`, …) */
 const SUFFIX_A = 97
@@ -47,8 +45,9 @@ export function createAnimateView(
   props: AnimateViewProps,
   elements: Accessor<Element[]>,
 ): void {
-  const uid = `motion-view-${++uidCounter}`
+  const uid = `motion-view-${createUniqueId().replace(/[^a-zA-Z0-9_-]/g, '-')}`
   const ownProps = omit(props as AnimateViewProps & { children?: unknown }, 'children')
+  const motionConfig = useMotionConfig()
 
   let layerNames: string[] = []
   let layerElements: Element[] = []
@@ -56,24 +55,32 @@ export function createAnimateView(
   let observing = false
   let mounted = false
   let mutated = false
+  // Created lazily on the client instead of `@solid-primitives/mutation-observer`, whose
+  // conditional `if (isSupported) onSettled(...)` allocates a hydration ID only on the client.
+  let observer: MutationObserver | undefined
 
   function computeLayerNames(count: number): string[] {
     const name = props.name ?? uid
     if (count <= 1)
       return [name]
 
-    // Mirror React's suffixed auto-names for multi-root boundaries
-    return Array.from({ length: count }, (_, i) => `${name}-${String.fromCharCode(SUFFIX_A + i)}`)
+    // Mirror React's suffixed auto-names for multi-root boundaries; stay valid CSS `<custom-ident>` past 26 children.
+    return Array.from({ length: count }, (_, i) =>
+      i < 26 ? `${name}-${String.fromCharCode(SUFFIX_A + i)}` : `${name}-z${i}`,
+    )
   }
 
-  // The primitive's own settle/cleanup hooks only manage the (empty) initial targets; the layer
-  // elements are added and dropped by hand because they change on every transition.
-  const [observe, { stop, instance: observer }] = createMutationObserver([], OBSERVE_INIT, () => {
-    mutated = true
-  })
+  function ensureObserver(): MutationObserver | undefined {
+    if (!observer && typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(() => {
+        mutated = true
+      })
+    }
+    return observer
+  }
 
   function stopObserving(): void {
-    stop()
+    observer?.disconnect()
     observing = false
   }
 
@@ -88,8 +95,11 @@ export function createAnimateView(
     })
 
     // Observe after the names are written so they don't count as an update
-    for (const el of layerElements)
-      observe(el)
+    const obs = ensureObserver()
+    if (obs) {
+      for (const el of layerElements)
+        obs.observe(el, OBSERVE_INIT)
+    }
     observing = layerElements.length > 0
   }
 
@@ -139,7 +149,7 @@ export function createAnimateView(
 
   onSettled(() => {
     mounted = true
-    injectViewTransitionResetStyles()
+    injectViewTransitionResetStyles(motionConfig().nonce)
     registerAnimateView(handle)
 
     // Mounted inside an active transition's update: this instance is entering

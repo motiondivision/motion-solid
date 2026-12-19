@@ -3,6 +3,8 @@ import type { AnyResolvedKeyframe, FollowValueOptions, MotionValue, SpringOption
 import { access } from '@solid-primitives/utils'
 import type { MaybeAccessor } from '@solid-primitives/utils'
 import { createRenderEffect } from 'solid-js'
+import { isServer } from '@solidjs/web'
+import { useMotionConfig } from '@/components/motion-config/context'
 
 export type CreateSpringOptions = SpringOptions & Pick<FollowValueOptions, 'skipInitialAnimation'>
 
@@ -25,13 +27,24 @@ function createFollow<O>(
   // Assigned by the render effect below, which runs synchronously on creation.
   let value!: MotionValue<any>
   let previousTarget: MotionValue<AnyResolvedKeyframe> | AnyResolvedKeyframe | undefined
+  const motionConfig = useMotionConfig()
 
   createRenderEffect(
-    () => ({ target: access(source), options: access(options) }),
-    ({ target, options }) => {
+    () => ({ target: access(source), options: access(options), isStatic: motionConfig().isStatic }),
+    ({ target, options, isStatic }) => {
       const isFirstRun = !value
       if (isFirstRun)
         value = motionValue(isMotionValue(target) ? target.get() : target)
+
+      if (isServer)
+        return
+
+      if (isStatic) {
+        if (!isFirstRun && target !== previousTarget)
+          value.jump(isMotionValue(target) ? target.get() : target)
+        previousTarget = target
+        return isMotionValue(target) ? target.on('change', latest => value.jump(latest)) : undefined
+      }
 
       const detach = attach(value, target, options)
 

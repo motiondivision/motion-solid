@@ -47,6 +47,7 @@ export function createPresenceContainer(props: AnimatePresenceProps) {
     get custom() {
       return custom
     },
+    readCustom: () => props.custom,
     register: session.register,
     unregister: session.unregister,
     registerHandler: session.registerHandler,

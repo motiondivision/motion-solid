@@ -34,7 +34,7 @@ describe('public exports', () => {
   })
 
   it('keep internals off the root', () => {
-    for (const name of ['resolveMotionProps', 'getContextWindow', 'mountedStates', 'resolveElementInput', 'getMotionElement'])
+    for (const name of ['resolveMotionProps', 'getContextWindow', 'mountedStates', 'resolveElementInput', 'getMotionElement', 'layoutRefresh', 'motionGlobalConfig'])
       expect(exported).not.toContain(name)
   })
 
@@ -52,7 +52,7 @@ describe('public exports', () => {
       // accessibility
       'createReducedMotion', 'createReducedMotionConfig',
       // utils
-      'createAnimate', 'createScopeMotion', 'createAnimationControls', 'animationControls',
+      'createAnimate', 'createAnimateMini', 'createDomEvent', 'createScopeMotion', 'createAnimationControls', 'animationControls',
       'createAnimationFrame', 'createCycle', 'createInView', 'createPageInView',
       'createInstantTransition', 'createInstantLayoutTransition', 'disableInstantTransitions',
       'createResetProjection', 'createDragControls', 'DragControls',
