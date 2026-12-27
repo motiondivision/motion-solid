@@ -185,7 +185,7 @@ export function createMotionState(
     if (isSVG) {
       const { attrs: svgAttrs, style: svgStyle } = createSVGStyles(
         { ...currentValues, ...styleProps },
-        state.options.as as string,
+        options().as as string,
         userStyle,
       )
       Object.assign(attrsProps, svgAttrs)
@@ -269,9 +269,9 @@ export function createMotionState(
     const el = element
     // An element still connected is held in the DOM by an AnimatePresence exit; that
     // session unmounts the state when it finishes. Disposal can run before the node is
-    // detached, so check again once the removal has landed.
+    // detached (or before `onSettled` ever mounted it), so clean up once detached.
     const unmountIfDetached = () => {
-      if (state.isMounted() && !el?.isConnected)
+      if (!el?.isConnected)
         state.unmount()
     }
     if (el?.isConnected)

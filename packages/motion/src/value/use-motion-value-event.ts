@@ -2,6 +2,7 @@ import type { MotionValue, MotionValueEventCallbacks } from 'motion-dom'
 import { access } from '@solid-primitives/utils'
 import type { MaybeAccessor } from '@solid-primitives/utils'
 import { createRenderEffect } from 'solid-js'
+import { isServer } from '@solidjs/web'
 
 /**
  * Subscribes to an event of a MotionValue for the lifetime of the owner. The listener is
@@ -23,6 +24,10 @@ export function createMotionValueEvent<
 ): void {
   createRenderEffect(
     () => access(value),
-    source => source.on(event, callback),
+    (source) => {
+      if (isServer)
+        return
+      return source.on(event, callback)
+    },
   )
 }

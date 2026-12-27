@@ -3,7 +3,9 @@ import type { JSX } from '@solidjs/web'
 import { dynamic } from '@solidjs/web'
 import { merge, omit } from 'solid-js'
 import { asArray } from '@solid-primitives/utils'
+import { isMotionValue } from 'motion-dom'
 import { MotionContext } from '@/components/context'
+import { RowValue } from '@/components/RowValue'
 import { motionPropKeys } from '@/components/motion/props'
 import type { MotionComponentProps, MotionProps } from '@/components/motion/types'
 import type { FeatureBundle } from '@/features/dom-animation'
@@ -33,8 +35,23 @@ export type MotionNameSpace = {
   [K in ElementType]: MotionTagComponent<K>
 } & { create: MotionCreate }
 
-const componentMaxCache = new Map<string, Component<any>>()
+const componentBundleCaches = new WeakMap<object, Map<string, Component<any>>>()
 const componentMiniCache = new Map<string, Component<any>>()
+
+function getTagCache(options: MotionCreateOptions): Map<string, Component<any>> | null {
+  // Custom options such as `forwardMotionProps` must not collide with the default tag cache.
+  if (options.forwardMotionProps !== undefined)
+    return null
+  if (!options.renderer)
+    return options.features?.length ? null : componentMiniCache
+  const key = options.features ?? options.renderer
+  let cache = componentBundleCaches.get(key)
+  if (!cache) {
+    cache = new Map()
+    componentBundleCaches.set(key, cache)
+  }
+  return cache
+}
 
 /** Elements that cannot have children. */
 const VOID_TAGS = new Set([
@@ -67,9 +84,9 @@ export function createMotionComponent(
   options: MotionCreateOptions = {},
 ): Component<any> {
   const isString = typeof component === 'string'
-  const componentCache = options.renderer ? componentMaxCache : componentMiniCache
-  if (isString && componentCache.has(component))
-    return componentCache.get(component)!
+  const componentCache = isString ? getTagCache(options) : null
+  if (componentCache?.has(component as string))
+    return componentCache.get(component as string)!
 
   const name = isString ? component : component.name || ''
   const bundle: MotionBundle = { renderer: options.renderer, features: options.features }
@@ -106,7 +123,12 @@ export function createMotionComponent(
           fx={normalizeFx(props.fx)}
           ref={[motion.ref, ...asArray(props.ref)]}
         >
-          {isVoid() ? undefined : props.children}
+          {isVoid()
+            ? undefined
+            : (() => {
+                const child = props.children
+                return isMotionValue(child) ? <RowValue value={child as any} /> : child
+              })()}
         </Tag>
       </MotionContext>
     )
@@ -114,8 +136,8 @@ export function createMotionComponent(
   Object.defineProperty(MotionComponent, 'name', { value: name ? `motion.${name}` : 'Motion' })
   Object.defineProperty(MotionComponent, motionComponentSymbol, { value: component })
 
-  if (isString)
-    componentCache.set(component, MotionComponent)
+  if (componentCache)
+    componentCache.set(component as string, MotionComponent)
 
   return MotionComponent
 }

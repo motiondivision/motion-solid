@@ -36,9 +36,12 @@ export function MotionConfig(props: MotionConfigProps & { children?: JSX.Element
   })
 
   // Side effects stay out of the memo: warn from an effect, only when the deprecated prop
-  // starts being the one in use (the compute value flips), not on every config recompute.
-  createEffect(
+  // flips into use (guarded by a memo so unchanged booleans don't re-run the effect).
+  const usesDeprecatedReduceMotion = createMemo(
     () => props.reducedMotion === undefined && props.reduceMotion !== undefined,
+  )
+  createEffect(
+    usesDeprecatedReduceMotion,
     (usesDeprecated) => {
       if (usesDeprecated)
         warning(false, '`reduceMotion` is deprecated. Use `reducedMotion` instead.')

@@ -17,16 +17,20 @@ dependencies; Solid 1.x is not supported). It is a Solid 2.0 binding for Motion 
   `startTransition`.
 - `create*` primitives: `createMotionValue`, `createTransform`, `createSpring`, `createFollowValue`, `createScroll`,
   `createVelocity`, `createMotionTemplate`, `createMotionValueEvent`, `createTime`, `createAnimationFrame`,
-  `createAnimate`, `createAnimationControls`, `createDragControls`, `createInView`, `createReducedMotion`,
-  `createPresence`, `createIsPresent`, `createPresenceData`, `createCycle`, and the rest listed in the
+  `createAnimate`, `createAnimateMini`, `createDomEvent`, `createAnimationControls`, `createDragControls`,
+  `createInView`, `createReducedMotion`, `createPresence`, `createIsPresent`, `createPresenceData`,
+  `createCycle`, and the rest listed in the
   [parity ADR](https://github.com/motiondivision/motion-solid/blob/main/docs/adr/0001-parity-policy.md).
+- Direct `MotionValue` children on motion components (`<motion.span>{count}</motion.span>`), updating text in place.
 - Layout animations for `<For>` reorders, `<Show>` toggles and signal-driven size changes, through a layout
   coordinator (cached layouts plus `MutationObserver` / `ResizeObserver`).
-- `isStatic` support on `MotionConfig`.
+- `isStatic` support on `MotionConfig` and value/frame primitives (`createSpring`, `createFollowValue`, `createTime`,
+  `createAnimationFrame`).
 - Attach motion to elements that are not motion components: the `attachMotion` ref factory (with `createAttachMotion` for a
   chosen feature bundle and `createPresetMotion` for presets), and `makeMotion(element, options)`, an imperative `make*`
   primitive in the style of `makeEventListener` that returns a function to remove it.
-- Server rendering and hydration for motion components and `AnimatePresence`.
+- Server rendering and hydration for motion components, `AnimatePresence`, `AnimateView`, `Reorder`, and primitives,
+  shipped with preserved JSX under the `"solid"` export condition alongside a compiled fallback.
 - Tooling: `pnpm parity` (export parity report against React's `framer-motion`), `pnpm docs:check` (README snippets),
   and a playground with a demo for every runtime export (`pnpm coverage`, `pnpm smoke`).
 
@@ -47,9 +51,6 @@ Reactive inputs are accessors, primitives are `create*` (`use*` is reserved for 
 
 ### Known limitations
 
-- The package is not published yet. The `motion-solid` name on npm belongs to a different library, so the final
-  published name is undecided (#5).
 - `AnimatePresence` `mode="wait"`: the entering child's component body runs when its source changes; only what it
   schedules is held until the exit finishes.
-- The value primitives (`createMotionValue`, `createSpring`, `createAnimationFrame`) do not read `isStatic` yet.
-- Not ported: `useAnimateMini`, `useDomEvent`, `startOptimizedAppearAnimation` and a few React-only type names.
+- Not ported: `startOptimizedAppearAnimation` (Framer static-site handoff).

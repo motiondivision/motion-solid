@@ -1,1 +1,3 @@
-export const isSSR = typeof window === 'undefined'
+import { isServer } from '@solidjs/web'
+
+export const isSSR = isServer

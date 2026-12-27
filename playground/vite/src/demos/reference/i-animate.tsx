@@ -1,5 +1,5 @@
 import { createSignal, For, onSettled, Show } from 'solid-js'
-import { createAnimate, stagger } from 'motion-solid'
+import { createAnimate, createAnimateMini, stagger } from 'motion-solid'
 import type { AnimationPlaybackControls } from 'motion-solid'
 import { Button, Controls, Readout, Stage } from '../../ui'
 
@@ -7,8 +7,8 @@ export const meta = {
   id: 'i-animate',
   title: 'Imperative: createAnimate',
   group: 'reference',
-  description: 'createAnimate scope + selector targets, a sequence, playback controls (pause/play/speed/stop) and owner-disposal cleanup.',
-  covers: ['createAnimate', 'stagger'],
+  description: 'createAnimate and createAnimateMini scope + selector targets, a sequence, playback controls (pause/play/speed/stop) and owner-disposal cleanup.',
+  covers: ['createAnimate', 'createAnimateMini', 'stagger'],
 } as const
 
 const dot = { width: '40px', height: '40px', background: 'var(--box)', 'border-radius': '50%', display: 'inline-block', margin: '4px' } as const
@@ -29,6 +29,7 @@ function Child(props: { onStarted: (c: AnimationPlaybackControls) => void }) {
 
 export default function Demo() {
   const [scope, animate] = createAnimate<HTMLDivElement>()
+  const [miniScope, animateMiniScoped] = createAnimateMini<HTMLDivElement>()
   const [controls, setControls] = createSignal<AnimationPlaybackControls | undefined>()
   const [state, setState] = createSignal('none')
   const [alive, setAlive] = createSignal(true)
@@ -51,6 +52,7 @@ export default function Demo() {
       ]),
     )
   const slow = () => run(animate('.dot', { rotate: 360 }, { duration: 4 }))
+  const miniPulse = () => run(animateMiniScoped('.dot', { opacity: [1, 0.3, 1] }, { duration: 0.4 }))
 
   const unmountChild = () => {
     setAlive(false)
@@ -63,6 +65,7 @@ export default function Demo() {
         <Button onClick={selector}>Selector (stagger)</Button>
         <Button onClick={sequence}>Sequence</Button>
         <Button onClick={slow}>Slow rotate (4s)</Button>
+        <Button onClick={miniPulse}>createAnimateMini pulse</Button>
         <Button onClick={() => controls()?.pause()}>pause</Button>
         <Button onClick={() => controls()?.play()}>play</Button>
         <Button onClick={() => { const c = controls(); if (c) c.speed = 3 }}>speed 3x</Button>
@@ -71,7 +74,7 @@ export default function Demo() {
         <Readout label="promise" value={state()} />
       </Controls>
       <Stage height="180px">
-        <div ref={scope} data-testid="scope">
+        <div ref={(el) => { scope(el); miniScope(el) }} data-testid="scope">
           <For each={[1, 2, 3, 4]}>{() => <div class="dot" style={dot} />}</For>
         </div>
       </Stage>

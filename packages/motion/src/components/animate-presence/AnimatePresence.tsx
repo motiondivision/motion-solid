@@ -2,9 +2,9 @@ import type { Accessor } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { children, createEffect, createMemo, createRenderEffect, flush, isPending, Loading, onSettled } from 'solid-js'
 import { dynamic, isServer } from '@solidjs/web'
-import { createListTransition } from '@solid-primitives/transition-group'
 import { noop } from '@solid-primitives/utils'
 import { warning } from 'motion-utils'
+import { createListTransition } from './create-list-transition'
 import { createPresenceContainer } from './use-presence-container'
 import { AnimatePresenceContext } from './presence'
 import type { PresenceContext } from './presence'
@@ -248,9 +248,15 @@ function PresenceChildren(props: {
  * the same order and nesting, as the client's container and `PresenceChildren`. Keep the two in
  * step: a different count shifts every id below and the client can no longer claim the server nodes.
  */
-function ServerBranch(props: { children: JSX.Element }) {
+function ServerBranch(props: { mode?: AnimatePresenceProps['mode'], children: JSX.Element }) {
   const resolved = children(() => props.children)
-  const nodes = createMemo(() => resolved.toArray())
+  const nodes = createMemo(() => {
+    const list = resolved.toArray()
+    if (props.mode !== 'wait' || list.length <= 1)
+      return list
+    // Match `WaitPresence`: only the first child participates in `wait` mode.
+    return [list[0]]
+  })
   return nodes as unknown as JSX.Element
 }
 
@@ -258,7 +264,7 @@ function ServerPresenceChildren(props: { mode: AnimatePresenceProps['mode'], as:
   const isWait = createMemo(() => props.mode === 'wait')
   const Wrapper = dynamic(() => props.as ?? Passthrough)
   const branch = createMemo(() => isWait()
-    ? <Loading><ServerBranch>{props.children}</ServerBranch></Loading>
+    ? <Loading><ServerBranch mode="wait">{props.children}</ServerBranch></Loading>
     : <ServerBranch>{props.children}</ServerBranch>)
   return (
     <Wrapper>
@@ -275,6 +281,7 @@ function ServerAnimatePresence(props: AnimatePresenceProps): JSX.Element {
     get custom() {
       return props.custom
     },
+    readCustom: () => props.custom,
     registerHandler: noop,
     unregisterHandler: noop,
   }

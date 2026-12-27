@@ -48,7 +48,7 @@ export type MotionElementProps<T extends AsTag> = Omit<
 >
 
 export type MotionComponentProps<T extends AsTag = 'div', K = any> = MotionElementProps<T> & MotionProps<T, K> & {
-  children?: JSX.Element
+  children?: JSX.Element | MotionValue<number> | MotionValue<string>
 }
   // An element tag takes its `ref` type from the element's own attributes; only a wrapped component needs one.
   & (T extends ElementType ? unknown : { ref?: JSX.Ref<any> })

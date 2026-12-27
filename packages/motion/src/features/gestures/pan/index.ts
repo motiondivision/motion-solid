@@ -66,7 +66,9 @@ export class PanGesture extends Feature {
   }
 
   unmount() {
-    this.removePointerDownListener()
-    this.session && this.session.end()
+    this.removePointerDownListener?.()
+    this.removePointerDownListener = undefined
+    this.session?.end()
+    this.session = undefined
   }
 }

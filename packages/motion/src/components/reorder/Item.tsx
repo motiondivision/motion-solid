@@ -5,15 +5,16 @@ import type { Box } from 'motion-utils'
 import { mergeRefs } from '@solid-primitives/refs'
 import { asArray } from '@solid-primitives/utils'
 import { createEffect, createMemo, createSignal, merge, omit, onFlush, onSettled } from 'solid-js'
+import { isMotionValue, motionValue } from 'motion-dom'
 import { invariant } from 'motion-utils'
 import type { MotionComponentProps } from '@/components/motion/types'
 import { Motion as MotionElement } from '@/components/motion'
 import { mountedStates } from '@/state'
 import type { ElementType } from '@/types'
+import { afterFlush } from '@/utils/after-flush'
 import { createTransform } from '@/value/use-transform'
 import { autoScrollIfNeeded, resetAutoScrollState } from './auto-scroll'
 import { useReorderContext } from './context'
-import { getDefaultMotionValue } from './utils'
 
 // Motion's props are generic over the rendered tag; the tag here is dynamic.
 const Motion = MotionElement as Component<Record<string, any>>
@@ -72,7 +73,11 @@ export function ReorderItem<V = any, T extends ElementType = 'li'>(props: Reorde
     onKeyDown: reorderKeyDown,
   } = context!
 
-  const styleValue = (key: 'x' | 'y') => createMemo(() => getDefaultMotionValue((props.style as any)?.[key]))
+  const fallbackPoint = { x: motionValue(0), y: motionValue(0) }
+  const styleValue = (key: 'x' | 'y') => createMemo(() => {
+    const candidate = (props.style as any)?.[key]
+    return isMotionValue(candidate) ? candidate : fallbackPoint[key]
+  })
   const point = { x: styleValue('x'), y: styleValue('y') }
 
   const zIndex = createTransform(() => (point.x().get() || point.y().get()) ? 1 : 'unset')
@@ -94,11 +99,13 @@ export function ReorderItem<V = any, T extends ElementType = 'li'>(props: Reorde
     () => props.value,
     (value) => {
       elements?.set(value, element)
-      checkTabStop?.()
+      if (checkTabStop)
+        afterFlush(checkTabStop)
       return () => {
         if (elements?.get(value) === element)
           elements.delete(value)
-        checkTabStop?.()
+        if (checkTabStop)
+          afterFlush(checkTabStop)
       }
     },
   )

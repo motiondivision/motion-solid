@@ -18,7 +18,10 @@ export interface LazyMotionProps {
 }
 
 function isBundle(features: LazyMotionFeatures): features is FeatureBundle {
-  return typeof features === 'object' && features !== null && !(features instanceof Promise) && 'renderer' in features
+  return typeof features === 'object'
+    && features !== null
+    && typeof (features as PromiseLike<FeatureBundle>).then !== 'function'
+    && 'renderer' in features
 }
 
 /**
@@ -39,10 +42,10 @@ export function LazyMotion(props: LazyMotionProps): JSX.Element {
         return
       let stale = false
       const promise = typeof source === 'function' ? source() : source
-      promise.then((bundle) => {
+      Promise.resolve(promise).then((bundle) => {
         if (!stale)
           setLoaded(bundle)
-      })
+      }).catch(() => {})
       // A newer `features` value must not be overwritten by an older promise.
       return () => {
         stale = true

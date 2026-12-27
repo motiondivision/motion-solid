@@ -1,7 +1,8 @@
 import { cancelFrame, frame } from 'motion-dom'
 import type { FrameData } from 'motion-dom'
-import { onCleanup } from 'solid-js'
+import { onCleanup, untrack } from 'solid-js'
 import { isServer } from '@solidjs/web'
+import { useMotionConfig } from '@/components/motion-config/context'
 
 export type FrameCallback = (timestamp: number, delta: number) => void
 
@@ -13,13 +14,14 @@ export type FrameCallback = (timestamp: number, delta: number) => void
  * the `update` step, in sync with motion value animations and rendering.
  */
 export function createAnimationFrame(callback: FrameCallback) {
-  if (isServer)
+  const config = useMotionConfig()
+  if (isServer || untrack(() => config().isStatic))
     return
 
-  let initialTimestamp = 0
+  let initialTimestamp: number | null = null
 
   const provideTimeSinceStart = ({ timestamp, delta }: FrameData) => {
-    if (!initialTimestamp)
+    if (initialTimestamp === null)
       initialTimestamp = timestamp
     callback(timestamp - initialTimestamp, delta)
   }

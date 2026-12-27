@@ -19,7 +19,9 @@ export function createCycle<T>(...items: T[]): CycleState<T> {
   const [index, setIndex] = createSignal(0)
   const item = () => items[index()]
   const cycle: Cycle = (next) => {
-    setIndex(prev => typeof next !== 'number' ? wrap(0, items.length, prev + 1) : next)
+    if (items.length === 0)
+      return
+    setIndex(prev => wrap(0, items.length, typeof next === 'number' ? next : prev + 1))
   }
   return [item, cycle]
 }

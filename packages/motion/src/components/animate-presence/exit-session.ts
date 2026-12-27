@@ -143,8 +143,13 @@ export function createExitSession(config: ExitSessionConfig) {
     session.popStyle = undefined
     frame.render(() => {
       style.parentNode?.removeChild(style)
+      if (!sessions.has(session.el))
+        delete session.el.dataset.motionPopId
     })
   }
+
+  /** Sessions whose `done()` returned a promise (e.g. `wait` mode) and are still settling. */
+  const settlingSessions = new Set<ExitSession>()
 
   // ===== Session lifecycle =====
 
@@ -218,6 +223,7 @@ export function createExitSession(config: ExitSessionConfig) {
     // Call done to remove DOM
     const landed = session.done()
     const settle = () => {
+      settlingSessions.delete(session)
       if (!session.el.isConnected) {
         session.states.forEach((state) => {
           state.unmount()
@@ -225,10 +231,13 @@ export function createExitSession(config: ExitSessionConfig) {
       }
       closeBatch()
     }
-    if (landed)
+    if (landed) {
+      settlingSessions.add(session)
       landed.then(settle)
-    else
+    }
+    else {
       settle()
+    }
   }
 
   function abort(el: HTMLElement) {
@@ -327,6 +336,12 @@ export function createExitSession(config: ExitSessionConfig) {
         state.unmount()
       })
     }
+    for (const session of Array.from(settlingSessions)) {
+      session.states.forEach((state) => {
+        state.unmount()
+      })
+    }
+    settlingSessions.clear()
     sessions.clear()
     states.clear()
     handlers.clear()

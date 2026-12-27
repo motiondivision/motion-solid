@@ -1,5 +1,13 @@
-import type { AnimationPlaybackControls, AnimationScope } from 'motion-dom'
-import { createScopedAnimate } from 'framer-motion/dom'
+import type {
+  AnimationOptions,
+  AnimationPlaybackControls,
+  AnimationPlaybackControlsWithThen,
+  AnimationScope,
+  DOMKeyframesDefinition,
+  ElementOrSelector,
+} from 'motion-dom'
+import { resolveElements } from 'motion-dom'
+import { animateMini, createScopedAnimate } from 'framer-motion/dom'
 import { onCleanup } from 'solid-js'
 import { useMotionConfig } from '@/components/motion-config/context'
 import { createReducedMotion } from './use-reduced-motion'
@@ -15,6 +23,12 @@ export type AnimateScope<T extends Element = any> =
   & { current: T, animations: AnimationPlaybackControls[] }
 
 export type ScopedAnimate = ReturnType<typeof createScopedAnimate>
+
+export type ScopedAnimateMini = (
+  elementOrSelector: ElementOrSelector,
+  keyframes: DOMKeyframesDefinition,
+  options?: AnimationOptions,
+) => AnimationPlaybackControlsWithThen
 
 function createScope<T extends Element>(): AnimateScope<T> {
   let current: T | null = null
@@ -66,6 +80,31 @@ export function createAnimate<T extends Element = any>(): [AnimateScope<T>, Scop
       skipAnimations,
     })(...args)
   }) as ScopedAnimate
+
+  onCleanup(() => {
+    scope.animations.forEach(animation => animation.stop())
+    scope.animations.length = 0
+  })
+
+  return [scope, animate]
+}
+
+/**
+ * Lightweight WAAPI-only counterpart of `createAnimate` (React's `useAnimateMini`).
+ * Resolves selectors inside `scope`, drives animations through `animateMini`, and
+ * stops them when the owner is disposed.
+ */
+export function createAnimateMini<T extends Element = any>(): [AnimateScope<T>, ScopedAnimateMini] {
+  const scope = createScope<T>()
+
+  const animate: ScopedAnimateMini = (elementOrSelector, keyframes, options) => {
+    const targets = typeof elementOrSelector === 'string'
+      ? resolveElements(elementOrSelector, scope as unknown as AnimationScope<T>)
+      : elementOrSelector
+    const controls = animateMini(targets, keyframes, options)
+    scope.animations.push(controls)
+    return controls
+  }
 
   onCleanup(() => {
     scope.animations.forEach(animation => animation.stop())

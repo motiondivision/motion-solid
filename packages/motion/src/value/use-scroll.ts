@@ -2,10 +2,11 @@ import { cancelMicrotask, microtask, motionValue, supportsScrollTimeline, suppor
 import type { AccelerateConfig, AnimationPlaybackControlsWithThen } from 'motion-dom'
 import { scroll } from 'framer-motion/dom'
 import { warning } from 'motion-utils'
-import { access, isServer } from '@solid-primitives/utils'
+import { access } from '@solid-primitives/utils'
 import type { MaybeAccessor } from '@solid-primitives/utils'
 import { createEffect, createMemo, createRenderEffect } from 'solid-js'
 import type { Accessor } from 'solid-js'
+import { isServer } from '@solidjs/web'
 import type { ScrollInfoOptions } from '@/types'
 import { createMounted } from '@/utils/use-dom-ref'
 import { offsetToViewTimelineRange } from './scroll/offsets'
@@ -68,6 +69,8 @@ function makeAccelerateConfig(
   return {
     factory: (animation: AnimationPlaybackControlsWithThen) => {
       let cleanup: VoidFunction | undefined
+      let retries = 0
+      const maxRetries = 4
       const start = () => {
         const { container, target, ...rest } = access(options)
         const resolvedContainer = resolveElement(container)
@@ -75,10 +78,11 @@ function makeAccelerateConfig(
         /**
          * A requested element can be hydrated by a ref assigned after createScroll. Don't attach
          * to the window scroll in the meantime: that result is cached and would permanently
-         * mistrack. Wait until the elements resolve.
+         * mistrack. Wait a few microtasks for refs to settle, then stop instead of looping forever.
          */
         if (isPending(container, resolvedContainer) || isPending(target, resolvedTarget)) {
-          microtask.read(start)
+          if (retries++ < maxRetries)
+            microtask.read(start)
           return
         }
         cleanup = scroll(animation, {

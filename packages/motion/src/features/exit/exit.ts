@@ -70,6 +70,11 @@ export class ExitFeature extends Feature {
         state.options?.layoutId
           ? frame.postRender(() => this.tryCompleteExit(generation))
           : this.tryCompleteExit(generation)
+      }, () => {
+        if (generation !== this.exitGeneration)
+          return
+        this.activeExit = false
+        this.tryCompleteExit(generation)
       })
     }
     else {

@@ -3,6 +3,7 @@ import {
   PanSession,
   VisualElementDragControls,
   addDomEvent,
+  createDomEvent,
   elementDragControls,
   visualElementStore,
   addPinchListeners,
@@ -40,6 +41,7 @@ export const meta = {
     'PanSession',
     'VisualElementDragControls',
     'addDomEvent',
+    'createDomEvent',
     'addPinchListeners',
     'addPointerEvent',
     'addPointerInfo',
@@ -79,6 +81,8 @@ export default function Demo() {
   let styled!: HTMLDivElement
 
   const [padInfo, setPadInfo] = createSignal('move over the pad')
+  const [domClicks, setDomClicks] = createSignal(0)
+  createDomEvent(() => pad, 'click', () => setDomClicks(n => n + 1))
   const [wrapped, setWrapped] = createSignal('0')
   const [hoverInfo, setHoverInfo] = createSignal('0 enters / 0 leaves')
   const [pressInfo, setPressInfo] = createSignal('0 presses / 0 releases')
@@ -184,6 +188,7 @@ export default function Demo() {
       <Readout label="addPointerEvent" value={padInfo()} />
       <Readout label="PanSession" value={panInfo()} />
       <Readout label="addDomEvent + addPointerInfo (pointerdown count)" value={wrapped()} />
+      <Readout label="createDomEvent (click count)" value={String(domClicks())} />
 
       <h4>hover() / press()</h4>
       <div ref={hoverBox} data-testid="hover-box" class="box" style={{ width: '120px', height: '40px' }}>hover / press me</div>

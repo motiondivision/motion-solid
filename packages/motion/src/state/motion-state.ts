@@ -178,6 +178,7 @@ export class MotionState {
       Boolean(element),
       'Animation state must be mounted with valid Element',
     )
+    this.parent?.children?.add(this)
     mountedStates.set(element, this)
     this.element = element
     // @ts-expect-error — LayoutFeature's refreshRootScroll is not typed

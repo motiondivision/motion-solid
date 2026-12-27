@@ -95,5 +95,5 @@ export function createIsPresent(element: Accessor<Element | null | undefined>): 
  */
 export function createPresenceData<T = any>(): Accessor<T | undefined> {
   const presence = useAnimatePresenceContext(null)
-  return () => presence?.custom
+  return () => (presence?.readCustom ? presence.readCustom() : presence?.custom)
 }

@@ -1,16 +1,13 @@
 <h1 align="center"> <img width="35" height="35" alt="Motion logo" src="https://github.com/user-attachments/assets/00d6d1c3-72c4-4c2f-a664-69da13182ffc" /><br />Motion for Solid 2.0</h1>
 
-<!-- npm badges are hidden until the package is published: the `motion-solid` name on npm belongs to a different
-     library (see issue #5), so the shields would show that package's numbers. Restore them with the final name:
 <p align="center">
-  <a href="https://www.npmjs.com/package/<final-name>" target="_blank">
-    <img src="https://img.shields.io/npm/v/<final-name>.svg?style=flat-square" />
+  <a href="https://www.npmjs.com/package/motion-solid" target="_blank">
+    <img src="https://img.shields.io/npm/v/motion-solid.svg?style=flat-square" />
   </a>
-  <a href="https://www.npmjs.com/package/<final-name>" target="_blank">
-  <img src="https://img.shields.io/npm/dm/<final-name>.svg?style=flat-square" />
+  <a href="https://www.npmjs.com/package/motion-solid" target="_blank">
+    <img src="https://img.shields.io/npm/dm/motion-solid.svg?style=flat-square" />
   </a>
 </p>
--->
 
 <br>
 <hr>
@@ -49,12 +46,11 @@ It does all this:
 
 ### 🐇 Quick start
 
-> **Not published yet.** The name `motion-solid` on npm belongs to a different library (a Solid 1.x package), so
-> `npm install motion-solid` installs that one, not this. Until this package is published under its final name, use it
-> from a clone of this repository: run `pnpm install` and `pnpm build`, then `pnpm play` to try it in the playground.
-> The examples below import from `motion-solid`; that specifier changes if the published name does.
+```bash
+npm install motion-solid
+```
 
-`motion-solid` needs `solid-js >=2` and `@solidjs/web >=2` as peer dependencies. Solid 1.x is not supported.
+`motion-solid` requires `solid-js ^2.0.0` and `@solidjs/web ^2.0.0` as peer dependencies. Solid 1.x is not supported.
 
 Then import the `motion` component:
 
@@ -224,7 +220,7 @@ export function Tabs() {
 
 #### Motion values and scroll-linked animation
 
-Primitives are named `create*`. Reactive inputs are accessors (`() => value`), and primitives return `MotionValue`s that you pass straight to `style`.
+Primitives are named `create*`. Reactive inputs are accessors (`() => value`), and primitives return `MotionValue`s that you can pass straight to `style` or directly as a motion child (`<motion.span>{count}</motion.span>`) to update text in place without re-rendering.
 
 ```tsx
 import { createMotionValue, createScroll, createSpring, createTransform, motion } from 'motion-solid'
@@ -262,7 +258,7 @@ export function Section() {
 }
 ```
 
-The other primitives are `createVelocity`, `createMotionTemplate`, `createMotionValueEvent`, `createTime`, `createAnimationFrame`, `createReducedMotion`, `createDragControls`, `createAnimationControls`, `createPresenceData` and `createCycle`. Pure helpers keep their plain names: `animate`, `scroll`, `inView`, `stagger`, `spring`, `cubicBezier`.
+The other primitives are `createVelocity`, `createMotionTemplate`, `createMotionValueEvent`, `createTime`, `createAnimationFrame`, `createReducedMotion`, `createDragControls`, `createAnimationControls`, `createAnimateMini`, `createDomEvent`, `createPresenceData` and `createCycle`. Pure helpers keep their plain names: `animate`, `scroll`, `inView`, `stagger`, `spring`, `cubicBezier`.
 
 #### Refs and elements
 
@@ -373,7 +369,7 @@ Call `makeMotion` from a component body, a computation, or an event handler, not
 
 - Do not destructure props in your own components.
 - Motion writes `style` and SVG attributes from its frame loop. Solid sets your `style` prop once and only re-applies it when the prop changes, so do not drive the same property from both `style` and `animate`.
-- Your bundler needs `jsx: preserve` with `jsxImportSource: "@solidjs/web"` (the Solid 2 Vite plugin does this for you).
+- Your bundler needs `jsx: preserve` with `jsxImportSource: "@solidjs/web"` (the Solid 2 Vite plugin does this for you). `motion-solid` ships preserved JSX under the `"solid"` export condition alongside a compiled fallback.
 
 ## ⚡️ Motion+
 

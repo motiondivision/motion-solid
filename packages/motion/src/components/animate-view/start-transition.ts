@@ -92,53 +92,62 @@ function flushUpdateQueue(): ViewTransition | undefined {
 
   const transition = beginViewTransition(types)
 
-  /**
-   * Apply layer names on every mounted instance *before* the update runs,
-   * so elements that are about to exit already carry their
-   * `view-transition-name` when the browser captures the old snapshot.
-   */
-  for (const instance of getAnimateViews()) {
-    instance.applyLayerNames()
-  }
-
-  /**
-   * Suppress the root *before* startViewTransition: the browser captures the
-   * old snapshot synchronously when the transition starts, so doing this in
-   * the update callback would leave the root in the old snapshot — an
-   * old-only layer that fades out as a full-page ghost instead of a hard cut.
-   */
-  if (!root) {
-    suppressRootLayer()
-  }
-
-  const viewTransition = document.startViewTransition(async () => {
-    if (!root) {
-      zeroSizeOverlayPassThrough()
-    }
-
-    for (const item of batch) {
-      await item.update()
-    }
+  let viewTransition: ViewTransition
+  try {
     /**
-     * Solid batches writes until a microtask: flush so every DOM update and
-     * lifecycle (onSettled / cleanup) for this transition has happened, then
-     * let instances report DOM-level changes (their `update` participation).
+     * Apply layer names on every mounted instance *before* the update runs,
+     * so elements that are about to exit already carry their
+     * `view-transition-name` when the browser captures the old snapshot.
      */
-    flush()
-    await Promise.resolve()
-    flush()
     for (const instance of getAnimateViews()) {
-      instance.detectUpdate()
+      instance.applyLayerNames()
     }
 
     /**
-     * The DOM update has flushed, so every mount/update/unmount belonging
-     * to this transition has happened. Close registration now — the window
-     * must not stay open while the animation plays (which can take
-     * seconds), or unrelated lifecycle events would be misregistered.
+     * Suppress the root *before* startViewTransition: the browser captures the
+     * old snapshot synchronously when the transition starts, so doing this in
+     * the update callback would leave the root in the old snapshot — an
+     * old-only layer that fades out as a full-page ghost instead of a hard cut.
      */
-    closeViewTransitionRegistration(transition)
-  })
+    if (!root) {
+      suppressRootLayer()
+    }
+
+    viewTransition = document.startViewTransition(async () => {
+      if (!root) {
+        zeroSizeOverlayPassThrough()
+      }
+
+      for (const item of batch) {
+        await item.update()
+      }
+      /**
+       * Solid batches writes until a microtask: flush so every DOM update and
+       * lifecycle (onSettled / cleanup) for this transition has happened, then
+       * let instances report DOM-level changes (their `update` participation).
+       */
+      flush()
+      await Promise.resolve()
+      flush()
+      for (const instance of getAnimateViews()) {
+        instance.detectUpdate()
+      }
+
+      /**
+       * The DOM update has flushed, so every mount/update/unmount belonging
+       * to this transition has happened. Close registration now — the window
+       * must not stay open while the animation plays (which can take
+       * seconds), or unrelated lifecycle events would be misregistered.
+       */
+      closeViewTransitionRegistration(transition)
+    })
+  }
+  catch (error) {
+    restoreRootLayer()
+    endViewTransition(transition)
+    isTransitionRunning = false
+    throw error
+  }
 
   viewTransition.ready.then(() => startParticipantAnimations(transition)).catch(noop)
   viewTransition.finished.catch(noop).finally(() => {
@@ -162,6 +171,8 @@ let overlayPassThroughAnimation: Animation | null = null
  * `startViewTransition()` never bind to the pseudo tree.
  */
 function zeroSizeOverlayPassThrough(): void {
+  if (typeof document.documentElement.animate !== 'function')
+    return
   const animation = document.documentElement.animate(
     { width: [0, 0], height: [0, 0] },
     { duration: 0, fill: 'forwards', pseudoElement: '::view-transition' },
